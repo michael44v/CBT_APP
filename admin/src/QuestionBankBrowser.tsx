@@ -471,13 +471,13 @@ export default function QuestionBankBrowser({
             <Plus size={16} /> Quick Add Single Question
           </button>
 
-          <button
+       {/*  <button
             className="btn btn-danger"
             onClick={handleDeleteAllQuestions}
             style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.85rem' }}
           >
             <Trash2 size={15} /> Delete All Questions
-          </button>
+          </button> */}
         </div>
       </div>
 

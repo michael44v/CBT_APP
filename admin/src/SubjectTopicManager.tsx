@@ -75,15 +75,11 @@ const contentCache = useRef<Record<number, string>>({});
     }
   }, [initialAddModalOpen]);
 
-  React.useEffect(() => {
-    if (showAddTopicModal) {
-      if (activeSubject) {
-        setModalSubjectId(activeSubject.id);
-      } else if (distinctSubjects.length > 0) {
-        setModalSubjectId(distinctSubjects[0].id);
-      }
-    }
-  }, [showAddTopicModal, selectedSubjectId]);
+React.useEffect(() => {
+  if (showAddTopicModal) {
+    setModalSubjectId('');
+  }
+}, [showAddTopicModal]);
 
   const [newTopicName, setNewTopicName] = useState('');
   const [newTopicDesc, setNewTopicDesc] = useState('');
@@ -778,17 +774,17 @@ const handleOpenEditTopic = async (top: Topic) => {
             <form onSubmit={handleCreateTopic} style={{ display: 'flex', flexDirection: 'column', gap: '1.4rem', marginTop: '1.2rem' }}>
               <div className="form-group" style={{ margin: 0 }}>
                 <label className="form-label" style={{ fontWeight: 700 }}>Select Subject <span style={{ color: 'var(--danger)' }}>*</span></label>
-                <select
-                  className="form-input"
-                  value={modalSubjectId}
-                  onChange={(e) => setModalSubjectId(Number(e.target.value))}
-                  required
-                >
-                  <option value="">-- Choose Subject --</option>
-                  {distinctSubjects.map(s => (
-                    <option key={s.id} value={s.id}>{s.name}</option>
-                  ))}
-                </select>
+               <select
+  className="form-input"
+  value={modalSubjectId}
+  onChange={(e) => setModalSubjectId(e.target.value === '' ? '' : Number(e.target.value))}
+  required
+>
+  <option value="" disabled>Select topic</option>
+  {distinctSubjects.map(s => (
+    <option key={s.id} value={s.id}>{s.name}</option>
+  ))}
+</select>
               </div>
 
               <div className="form-group" style={{ margin: 0 }}>
