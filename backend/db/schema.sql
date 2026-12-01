@@ -242,6 +242,7 @@ CREATE TABLE `questions` (
   `year` int(11) NOT NULL,
   `topic_id` int(11) NOT NULL,
   `difficulty` varchar(10) DEFAULT "medium",
+  `question_type` varchar(10) NOT NULL DEFAULT 'normal',
   `question_text` text NOT NULL,
   `option_a` text NOT NULL,
   `option_b` text NOT NULL,

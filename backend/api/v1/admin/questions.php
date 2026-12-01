@@ -142,7 +142,7 @@ if ($method === 'GET') {
 
     $cols = $full
         ? "q.*, s.name AS subject_name, t.name AS topic_name"
-        : "q.id, q.exam_type, q.subject_id, q.topic_id, q.year, q.difficulty, q.question_text, q.formula, q.image_url,
+        : "q.id, q.exam_type, q.subject_id, q.topic_id, q.year, q.difficulty, q.question_type, q.question_text, q.formula, q.image_url,
            q.option_a, q.option_b, q.option_c, q.option_d, q.correct_answer,
            s.name AS subject_name, t.name AS topic_name";
 
@@ -602,6 +602,10 @@ if ($method === 'POST') {
         $topic_id = intval($data['topic_id'] ?? 0);
         $topic_name = trim($data['topic_name'] ?? '');
         $difficulty = trim($data['difficulty'] ?? 'medium');
+        $question_type = strtolower(trim($data['question_type'] ?? 'normal'));
+        if (!in_array($question_type, ['normal', 'sample'], true)) {
+            $question_type = 'normal';
+        }
         $question_text = trim($data['question_text'] ?? '');
         $formula = trim($data['formula'] ?? '');
         $external_link = trim($data['external_link'] ?? '');
@@ -646,8 +650,8 @@ if ($method === 'POST') {
 
         $creator_id = intval($authPayload['sub'] ?? 1);
         $sync_version = bumpSyncVersion($db);
-        $stmt = $db->prepare("INSERT INTO questions (exam_type, subject_id, year, topic_id, difficulty, question_text, formula, external_link, image_url, option_a, option_b, option_c, option_d, correct_answer, topic_explanation, correct_explanation, wrong_explanations, sync_version, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
-        $stmt->bind_param("siiisssssssssssssii", $exam_type, $subject_id, $year, $topic_id, $difficulty, $question_text, $formula, $external_link, $image_url, $option_a, $option_b, $option_c, $option_d, $correct_answer, $topic_explanation, $correct_explanation, $wrong_explanations, $sync_version, $creator_id);
+        $stmt = $db->prepare("INSERT INTO questions (exam_type, subject_id, year, topic_id, difficulty, question_type, question_text, formula, external_link, image_url, option_a, option_b, option_c, option_d, correct_answer, topic_explanation, correct_explanation, wrong_explanations, sync_version, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+        $stmt->bind_param("siiissssssssssssssii", $exam_type, $subject_id, $year, $topic_id, $difficulty, $question_type, $question_text, $formula, $external_link, $image_url, $option_a, $option_b, $option_c, $option_d, $correct_answer, $topic_explanation, $correct_explanation, $wrong_explanations, $sync_version, $creator_id);
         $stmt->execute();
 
         echo json_encode(["success" => true, "id" => $db->insert_id, "message" => "Question added successfully."]);
@@ -661,6 +665,10 @@ if ($method === 'POST') {
         $year = intval($data['year'] ?? 0);
         $topic_id = intval($data['topic_id'] ?? 0);
         $difficulty = trim($data['difficulty'] ?? 'medium');
+        $question_type = strtolower(trim($data['question_type'] ?? 'normal'));
+        if (!in_array($question_type, ['normal', 'sample'], true)) {
+            $question_type = 'normal';
+        }
         $question_text = trim($data['question_text'] ?? '');
         $formula = trim($data['formula'] ?? '');
         $external_link = trim($data['external_link'] ?? '');
@@ -690,8 +698,8 @@ if ($method === 'POST') {
         }
 
         $sync_version = bumpSyncVersion($db);
-        $stmt = $db->prepare("UPDATE questions SET exam_type=?, subject_id=?, year=?, topic_id=?, difficulty=?, question_text=?, formula=?, external_link=?, image_url=?, option_a=?, option_b=?, option_c=?, option_d=?, correct_answer=?, topic_explanation=?, correct_explanation=?, wrong_explanations=?, sync_version=? WHERE id=?");
-        $stmt->bind_param("siiisssssssssssssii", $exam_type, $subject_id, $year, $topic_id, $difficulty, $question_text, $formula, $external_link, $image_url, $option_a, $option_b, $option_c, $option_d, $correct_answer, $topic_explanation, $correct_explanation, $wrong_explanations, $sync_version, $id);
+        $stmt = $db->prepare("UPDATE questions SET exam_type=?, subject_id=?, year=?, topic_id=?, difficulty=?, question_type=?, question_text=?, formula=?, external_link=?, image_url=?, option_a=?, option_b=?, option_c=?, option_d=?, correct_answer=?, topic_explanation=?, correct_explanation=?, wrong_explanations=?, sync_version=? WHERE id=?");
+        $stmt->bind_param("siiissssssssssssssii", $exam_type, $subject_id, $year, $topic_id, $difficulty, $question_type, $question_text, $formula, $external_link, $image_url, $option_a, $option_b, $option_c, $option_d, $correct_answer, $topic_explanation, $correct_explanation, $wrong_explanations, $sync_version, $id);
         $stmt->execute();
 
         echo json_encode(["success" => true, "message" => "Question updated successfully."]);
@@ -859,10 +867,10 @@ if ($method === 'POST') {
         $stmtCheck = $db->prepare("SELECT id FROM questions WHERE subject_id = ? AND question_text = ? LIMIT 1");
         $creator_id = intval($authPayload['sub'] ?? 1);
         $stmtIns = $db->prepare("INSERT INTO questions (
-            exam_type, subject_id, year, topic_id, difficulty,
+            exam_type, subject_id, year, topic_id, difficulty, question_type,
             question_text, formula, external_link, image_url, option_a, option_b, option_c, option_d, correct_answer,
             topic_explanation, correct_explanation, wrong_explanations, sync_version, created_by
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
 
         foreach ($rows as $pRow) {
             $qText = trim($pRow['question_text'] ?? '');
@@ -874,6 +882,10 @@ if ($method === 'POST') {
             $examType = strtoupper(trim($pRow['exam_type'] ?? 'JAMB'));
             $yr = intval($pRow['year'] ?? 2024);
             $diff = trim($pRow['difficulty'] ?? 'medium');
+            $qType = strtolower(trim($pRow['question_type'] ?? 'normal'));
+            if (!in_array($qType, ['normal', 'sample'], true)) {
+                $qType = 'normal';
+            }
             $optA = trim($pRow['option_a'] ?? '');
             $optB = trim($pRow['option_b'] ?? '');
             $optC = trim($pRow['option_c'] ?? '');
@@ -891,8 +903,8 @@ if ($method === 'POST') {
                 continue;
             }
 
-            $stmtIns->bind_param("siiisssssssssssssii",
-                $examType, $subId, $yr, $topId, $diff,
+            $stmtIns->bind_param("siiissssssssssssssii",
+                $examType, $subId, $yr, $topId, $diff, $qType,
                 $qText, $formula, $extLink, $imgUrl, $optA, $optB, $optC, $optD, $corrAns,
                 $topExp, $corrExp, $wrongExp, $sync_version, $creator_id
             );

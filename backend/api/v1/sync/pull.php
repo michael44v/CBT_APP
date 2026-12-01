@@ -16,6 +16,27 @@ $email = trim($_GET['email'] ?? $_POST['email'] ?? '');
 $passcode = trim($_GET['passcode'] ?? $_POST['passcode'] ?? '');
 $since_version = intval($_GET['since'] ?? $_POST['since'] ?? 0);
 
+/*
+ * Sample questions capability gate.
+ * Only clients that advertise the capability may receive rows where
+ * question_type = 'sample'. Every older build gets normal questions only.
+ * A NULL question_type is always treated as 'normal'.
+ */
+$caps_raw = strtolower(trim((string)($_GET['caps'] ?? $_POST['caps'] ?? '')));
+$client_caps = array_filter(array_map('trim', explode(',', $caps_raw)));
+$client_supports_samples = in_array('sample_questions', $client_caps, true);
+
+$has_question_type_column = false;
+$col_res = $db->query("SELECT COUNT(*) AS col_count FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'questions' AND column_name = 'question_type'");
+if ($col_res && $col_row = $col_res->fetch_assoc()) {
+    $has_question_type_column = intval($col_row['col_count']) > 0;
+}
+
+// Filter applied to every question query for clients without the capability.
+$normal_only_sql = ($has_question_type_column && !$client_supports_samples)
+    ? " AND COALESCE(question_type, 'normal') = 'normal'"
+    : "";
+
 $passcode_info = null;
 if (!empty($email) && !empty($passcode)) {
     $stmt = $db->prepare("SELECT * FROM passcodes WHERE passcode = ? AND email = ?");
@@ -69,10 +90,10 @@ if ($since_version <= 0) {
 // Pull delta questions
 $questions = [];
 if ($since_version <= 0) {
-    $questions_res = $db->query("SELECT * FROM questions");
+    $questions_res = $db->query("SELECT * FROM questions WHERE 1 = 1" . $normal_only_sql);
     $questions = $questions_res ? $questions_res->fetch_all(MYSQLI_ASSOC) : [];
 } else {
-    $stmtQ = $db->prepare("SELECT * FROM questions WHERE sync_version > ?");
+    $stmtQ = $db->prepare("SELECT * FROM questions WHERE sync_version > ?" . $normal_only_sql);
     $stmtQ->bind_param("i", $since_version);
     $stmtQ->execute();
     $resQ = $stmtQ->get_result();

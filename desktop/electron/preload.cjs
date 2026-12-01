@@ -13,10 +13,11 @@ contextBridge.exposeInMainWorld("api", {
   // Subjects / Topics
   getSubjects: (examType) => ipcRenderer.invoke("db:get-subjects", examType),
   getTopics: (subjectId) => ipcRenderer.invoke("db:get-topics", subjectId),
+  getSampleSubjectIds: (examType) => ipcRenderer.invoke("db:get-sample-subject-ids", examType),
 
   // Practice / Exam Selection & Logic
-  getYearsForSubject: (examType, subjectId) =>
-    ipcRenderer.invoke("db:get-years", { examType, subjectId }),
+  getYearsForSubject: (examType, subjectId, sampleOnly) =>
+    ipcRenderer.invoke("db:get-years", { examType, subjectId, sampleOnly: !!sampleOnly }),
 
   generatePracticeQuestions: (params) =>
     ipcRenderer.invoke("db:generate-practice-questions", params),

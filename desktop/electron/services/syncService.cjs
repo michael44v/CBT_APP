@@ -100,7 +100,7 @@ async function downloadQuestions() {
 
     // Fetch active local activation info
     const actRow = get('SELECT * FROM activation WHERE is_active = 1 LIMIT 1');
-    let url = `https://cbt.filloptech.com/api/v1/sync/pull.php?since=${lastVersion}`;
+    let url = `https://cbt.filloptech.com/api/v1/sync/pull.php?since=${lastVersion}&caps=sample_questions`;
     if (actRow && actRow.email && actRow.passcode) {
       url += `&email=${encodeURIComponent(actRow.email)}&passcode=${encodeURIComponent(actRow.passcode)}`;
     }
@@ -202,6 +202,7 @@ async function downloadQuestions() {
             year,
             topic_id,
             difficulty,
+            question_type,
             question_text,
             formula,
             external_link,
@@ -215,7 +216,7 @@ async function downloadQuestions() {
             correct_explanation,
             wrong_explanations,
             sync_version
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [
             q.id,
             q.exam_type,
@@ -223,6 +224,7 @@ async function downloadQuestions() {
             q.year,
             q.topic_id,
             q.difficulty,
+            q.question_type || 'normal',
             q.question_text,
             q.formula || null,
             q.external_link || null,

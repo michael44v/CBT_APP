@@ -86,6 +86,7 @@ export default function QuestionWizard({
     correct_answer: 'correct_answer',
     year: 'year',
     difficulty: 'difficulty',
+    question_type: 'question_type',
     topic_explanation: 'topic_explanation',
     correct_explanation: 'correct_explanation',
     wrong_explanations: 'wrong_explanations'
@@ -264,6 +265,7 @@ export default function QuestionWizard({
         correct_answer: 'A',
         year: '2024',
         difficulty: 'medium',
+        question_type: 'normal',
         topic_explanation: 'Quadratic equations factorisation and formula method.',
         correct_explanation: 'Factoring (x-2)(x-3) = 0 gives x = 2 or x = 3.',
         wrong_explanations: 'Sign errors when factoring -5x and +6.'
@@ -279,6 +281,7 @@ export default function QuestionWizard({
         correct_answer: 'A',
         year: '2023',
         difficulty: 'easy',
+        question_type: 'normal',
         topic_explanation: 'Circle geometry area formula.',
         correct_explanation: 'A = (22/7) * 7 * 7 = 154 cm².',
         wrong_explanations: 'Confusing circumference C = 2πr with Area A = πr².'
@@ -1021,7 +1024,7 @@ const handleRowImageUpload = async (idx: number, file: File) => {
                 <summary style={{ fontWeight: 700, cursor: 'pointer' }}>Adjust Detected Column Mapping</summary>
                 <div style={{ overflowX: 'auto', paddingBottom: '0.5rem' }}>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '1rem', marginTop: '1rem', minWidth: '600px' }}>
-                    {['id', 'exam_type', 'subject_id', 'topic_id', 'question_text', 'formula', 'external_link', 'image_url', 'option_a', 'option_b', 'option_c', 'option_d', 'correct_answer', 'year', 'difficulty', 'topic_explanation', 'correct_explanation', 'wrong_explanations'].map(field => (
+                    {['id', 'exam_type', 'subject_id', 'topic_id', 'question_text', 'formula', 'external_link', 'image_url', 'option_a', 'option_b', 'option_c', 'option_d', 'correct_answer', 'year', 'difficulty', 'question_type', 'topic_explanation', 'correct_explanation', 'wrong_explanations'].map(field => (
                       <div key={field} className="form-group" style={{ margin: 0 }}>
                         <label className="form-label" style={{ fontSize: '11px' }}>{field}</label>
                         <select

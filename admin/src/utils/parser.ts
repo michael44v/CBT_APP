@@ -119,6 +119,7 @@ export function validateAndMapRows(
     const rawCorrAns = getVal('correct_answer').toUpperCase();
     const rawYear = getVal('year');
     const rawDiff = getVal('difficulty').toLowerCase() || 'medium';
+    const rawQType = getVal('question_type').toLowerCase() || 'normal';
     const topicExp = getVal('topic_explanation');
     const corrExp = getVal('correct_explanation');
     const wrongExp = getVal('wrong_explanations');
@@ -141,6 +142,11 @@ export function validateAndMapRows(
     const yrNum = parseInt(rawYear, 10);
     if (!isCellBlank(rawYear) && (isNaN(yrNum) || yrNum < 1990 || yrNum > currentYear + 1)) {
       errors.push(`Invalid year '${rawYear}' (must be a 4-digit year between 1990 and ${currentYear + 1})`);
+    }
+
+    // 3b. Validate question_type (blank means normal)
+    if (!['normal', 'sample'].includes(rawQType)) {
+      warnings.push(`Unknown question_type '${rawQType}' - imported as normal`);
     }
 
     // 4. Soft warnings for explanations
@@ -173,6 +179,7 @@ export function validateAndMapRows(
       topic_id: selectedTopic ? selectedTopic.id : 0,
       year: yrNum || currentYear,
       difficulty: ['easy', 'medium', 'hard'].includes(rawDiff) ? rawDiff : 'medium',
+      question_type: rawQType === 'sample' ? 'sample' : 'normal',
       question_text: questionText,
       formula: formula,
       external_link: externalLink,

@@ -28,6 +28,7 @@ export interface Question {
   topic_id: number;
   topic_name?: string;
   difficulty: 'easy' | 'medium' | 'hard' | string;
+  question_type?: 'normal' | 'sample' | string;
   question_text: string;
   formula?: string | null;
   external_link?: string | null;
@@ -89,6 +90,7 @@ export interface ParsedRow {
   topic_id?: number;
   year: number;
   difficulty: string;
+  question_type: 'normal' | 'sample';
   question_text: string;
   formula?: string;
   external_link?: string;
@@ -117,6 +119,7 @@ export interface ColumnMapping {
   correct_answer?: string;
   year?: string;
   difficulty?: string;
+  question_type?: string;
   topic_explanation?: string;
   correct_explanation?: string;
   wrong_explanations?: string;
@@ -129,6 +132,7 @@ export interface BuilderQuestionCard {
   topic_id: number | '';
   year: number;
   difficulty: 'easy' | 'medium' | 'hard';
+  question_type: 'normal' | 'sample';
   question_text: string;
   formula: string;
   external_link: string;

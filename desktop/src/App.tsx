@@ -583,6 +583,8 @@ export default function App() {
 
   // Mode Selection State
   const [examType, setExamType] = useState<'JAMB' | 'WAEC' | 'NECO'>('JAMB');
+  // Sample Questions mode is a separate flag; examType always stays JAMB/WAEC/NECO.
+  const [isSampleMode, setIsSampleMode] = useState<boolean>(false);
   const [dashboardMode, setDashboardMode] = useState<'PRACTICE' | 'MOCK' | 'DAILY_QUIZ' | 'ANALYTICS'>('PRACTICE');
 
   // Instructions & Topic Modal State
@@ -871,7 +873,7 @@ export default function App() {
       loadReadNewsIds();
       loadSavedLogins();
     }
-  }, [screen, examType, activation]);
+  }, [screen, examType, activation, isSampleMode]);
 
   useEffect(() => {
     setRevealExplanation(false);
@@ -884,7 +886,7 @@ export default function App() {
       setTopicsList([]);
       setYearsList([]);
     }
-  }, [practiceSubject]);
+  }, [practiceSubject, isSampleMode]);
 
   const handleOpenLeaderboard = async () => {
     if (!syncStatus.isOnline && !navigator.onLine) {
@@ -986,12 +988,21 @@ export default function App() {
     if (window.api && window.api.getSubjects) {
       try {
         const subs = await window.api.getSubjects(examType);
-        const sortedSubs = Array.isArray(subs) ? [...subs].sort((a: any, b: any) => {
+        let baseSubs: any[] = Array.isArray(subs) ? subs : [];
+        if (isSampleMode) {
+          // Sample Questions mode: only subjects that have sample questions, and nothing is locked.
+          const sampleIds = window.api.getSampleSubjectIds ? await window.api.getSampleSubjectIds(examType) : [];
+          const sampleSet = new Set((Array.isArray(sampleIds) ? sampleIds : []).map(Number));
+          baseSubs = baseSubs
+            .filter(s => sampleSet.has(Number(s.id)))
+            .map(s => ({ ...s, is_locked: false }));
+        }
+        const sortedSubs = [...baseSubs].sort((a: any, b: any) => {
           const lockedA = Boolean(a.is_locked);
           const lockedB = Boolean(b.is_locked);
           if (lockedA !== lockedB) return lockedA ? 1 : -1;
           return a.name.localeCompare(b.name);
-        }) : [];
+        });
         setSubjectsList(sortedSubs);
 
         setMockSelectedSubjects(prev => prev.filter(id => {
@@ -1026,7 +1037,7 @@ export default function App() {
   const loadTopicsAndYears = async (subjectId: number) => {
     if (window.api && window.api.getTopics && window.api.getYearsForSubject) {
       const tops = await window.api.getTopics(subjectId);
-      const yrs = await window.api.getYearsForSubject(examType, subjectId);
+      const yrs = await window.api.getYearsForSubject(examType, subjectId, isSampleMode);
       const sortedTops = Array.isArray(tops) ? [...tops].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })) : [];
       setTopicsList(sortedTops);
       setYearsList(yrs || []);
@@ -1153,7 +1164,7 @@ export default function App() {
     }
 
     const subObj = subjectsList.find(s => s.id === Number(practiceSubject));
-    if (subObj && (subObj as any).is_locked) {
+    if (!isSampleMode && subObj && (subObj as any).is_locked) {
       setUpgradeModalMessage(`Access to ${subObj.name} is restricted under your current activation settings. Upgrade or subscribe online to unlock this subject.`);
       setShowUpgradeModal(true);
       return;
@@ -1175,6 +1186,7 @@ export default function App() {
         topicIds: practiceTopics.length > 0 ? practiceTopics : undefined,
         year: practiceYear ? Number(practiceYear) : undefined,
         limit: 30,
+        sampleOnly: isSampleMode,
       });
 
       if (qList.length === 0) {
@@ -1201,14 +1213,14 @@ export default function App() {
 
   const startMockSession = async () => {
     // Check if any selected subject is locked
-    const lockedSub = subjectsList.find(s => mockSelectedSubjects.includes(s.id) && (s as any).is_locked);
+    const lockedSub = isSampleMode ? undefined : subjectsList.find(s => mockSelectedSubjects.includes(s.id) && (s as any).is_locked);
     if (lockedSub) {
       setUpgradeModalMessage(`Subject ${lockedSub.name} is restricted under your subscription settings. Please subscribe or buy a passcode to access all subjects.`);
       setShowUpgradeModal(true);
       return;
     }
 
-    if (examType === 'JAMB') {
+    if (!isSampleMode && examType === 'JAMB') {
       if (mockSelectedSubjects.length !== 4) {
         alert('JAMB Mock exams require exactly 4 subjects.');
         return;
@@ -1237,6 +1249,7 @@ export default function App() {
         examType,
         subjectIds: mockSelectedSubjects,
         byYear: mockSelectionMode === 'YEAR' ? Number(mockSelectedYear) : undefined,
+        sampleOnly: isSampleMode,
       });
 
       if (res.questions.length === 0) {
@@ -1488,7 +1501,8 @@ export default function App() {
 
     // Weighted score generation for JAMB Mock exam:
     // In JAMB mock: English is 34%, others are 22% each; if English is not there others are 25% each (4 subjects).
-    if (examType === 'JAMB' && !isPracticeMode && !isQuizMode && Object.keys(subjectStats).length > 0) {
+    // Sample Questions mode is always a plain percentage: no JAMB weighting, no 4-subject rule.
+    if (!isSampleMode && examType === 'JAMB' && !isPracticeMode && !isQuizMode && Object.keys(subjectStats).length > 0) {
       const activeSubjects = Object.values(subjectStats);
       const hasEnglish = activeSubjects.some(s => s.name.toLowerCase().includes('english'));
 
@@ -1871,7 +1885,7 @@ export default function App() {
             <span style={styles.headerTitle}>
               {screen === 'ACTIVATION' && 'Terminal Activation & Login'}
               {screen === 'DASHBOARD' && (isFreeMode ? 'Exam Dashboard (Free Mode)' : 'Exam Dashboard')}
-              {screen === 'EXAM' && `${examType} Exam Room`}
+              {screen === 'EXAM' && `${isSampleMode ? 'Sample Questions' : examType} Exam Room`}
               {screen === 'RESULT' && 'Exam Results'}
               {screen === 'REVIEW' && 'Question Review'}
             </span>
@@ -2463,14 +2477,27 @@ export default function App() {
                     <span style={{ ...styles.label, margin: 0 }}>Exam Category</span>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                       <img
-                        src={examType === 'JAMB' ? './jamb.webp' : examType === 'WAEC' ? './waec.webp' : './NECO.jpg'}
-                        alt={`${examType} Logo`}
+                        src={isSampleMode ? './icon.png' : examType === 'JAMB' ? './jamb.webp' : examType === 'WAEC' ? './waec.webp' : './NECO.jpg'}
+                        alt={isSampleMode ? 'Sample Questions Logo' : `${examType} Logo`}
                         style={{ width: '28px', height: '28px', objectFit: 'contain' }}
                       />
-                      <select style={{ ...styles.select, width: '140px' }} value={examType} onChange={(e) => setExamType(e.target.value as any)}>
+                      <select
+                        style={{ ...styles.select, width: '170px' }}
+                        value={isSampleMode ? 'SAMPLE' : examType}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          if (val === 'SAMPLE') {
+                            setIsSampleMode(true);
+                            return;
+                          }
+                          setIsSampleMode(false);
+                          setExamType(val as any);
+                        }}
+                      >
                         <option value="JAMB">JAMB CBT</option>
                         <option value="WAEC">WAEC</option>
                         <option value="NECO">NECO</option>
+                        <option value="SAMPLE">Sample Questions</option>
                       </select>
                     </div>
                   </div>
@@ -2617,7 +2644,9 @@ export default function App() {
                     <div>
                       <h3 style={{ fontSize: '16px', fontWeight: 700, marginBottom: '8px' }}>Mock Examination Room</h3>
                       <p style={{ fontSize: '13px', color: colors.textSecondary, marginBottom: '24px', lineHeight: 1.5 }}>
-                        {isFreeMode ? 'Free Version is restricted to 30 questions per subject in English & Mathematics.' : 'Select up to 4 subjects assigned to your passcode subscription.'}
+                        {isSampleMode
+                          ? 'Sample Questions: every subject is unlocked, unlock limits do not apply, and your result is a plain percentage score.'
+                          : isFreeMode ? 'Free Version is restricted to 30 questions per subject in English & Mathematics.' : 'Select up to 4 subjects assigned to your passcode subscription.'}
                       </p>
 
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
@@ -2678,7 +2707,7 @@ export default function App() {
                               return visibleSubjects.map(s => {
                                 const isChecked = mockSelectedSubjects.includes(s.id);
                                 const isLocked = (s as any).is_locked;
-                                const isLimitReached = examType === 'JAMB' && mockSelectedSubjects.length >= 4 && !isChecked;
+                                const isLimitReached = !isSampleMode && examType === 'JAMB' && mockSelectedSubjects.length >= 4 && !isChecked;
                                 return (
                                   <label
                                     key={s.id}

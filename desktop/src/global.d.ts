@@ -9,6 +9,7 @@ export interface Question {
   topic_id: number;
   topic_name?: string;
   difficulty: 'easy' | 'medium' | 'hard';
+  question_type?: 'normal' | 'sample' | string;
   question_text: string;
   formula?: string;
   external_link?: string;
@@ -112,21 +113,25 @@ export interface DesktopAPI {
   // Subjects / Topics
   getSubjects: (examType: 'JAMB' | 'WAEC' | 'NECO') => Promise<Subject[]>;
   getTopics: (subjectId: number) => Promise<Topic[]>;
+  getSampleSubjectIds?: (examType: 'JAMB' | 'WAEC' | 'NECO') => Promise<number[]>;
 
   // Practice / Exam Selection & Logic
-  getYearsForSubject: (examType: 'JAMB' | 'WAEC' | 'NECO', subjectId: number) => Promise<number[]>;
+  getYearsForSubject: (examType: 'JAMB' | 'WAEC' | 'NECO', subjectId: number, sampleOnly?: boolean) => Promise<number[]>;
   generatePracticeQuestions: (params: {
     examType: 'JAMB' | 'WAEC' | 'NECO';
     subjectId: number;
     topicId?: number;
+    topicIds?: number[];
     year?: number;
     limit?: number;
+    sampleOnly?: boolean;
   }) => Promise<Question[]>;
 
   generateMockQuestions: (params: {
     examType: 'JAMB' | 'WAEC' | 'NECO';
     subjectIds: number[];
     byYear?: number; // if specified, pull for this year; else random
+    sampleOnly?: boolean;
   }) => Promise<{ questions: Question[]; fallbackNote?: string }>;
 
   // Scoring and Progress

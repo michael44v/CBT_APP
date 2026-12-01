@@ -47,6 +47,7 @@ export default function QuestionBuilder({
     topic_id: '',
     year: new Date().getFullYear(),
     difficulty: '',
+    question_type: 'normal',
     question_text: '',
     formula: '',
     external_link: '',
@@ -453,6 +454,7 @@ export default function QuestionBuilder({
           topic_id: Number(card.topic_id),
           year: Number(card.year),
           difficulty: card.difficulty,
+          question_type: card.question_type,
           question_text: card.question_text.trim(),
           formula: card.formula.trim(),
           external_link: card.external_link.trim(),
@@ -846,6 +848,20 @@ export default function QuestionBuilder({
                         <option value="hard">Hard</option>
                       </select>
                       {errors.difficulty && <span style={{ color: 'var(--danger)', fontSize: '0.75rem', marginTop: '2px' }}>{errors.difficulty}</span>}
+                    </div>
+
+                    {/* Question Type Select (Normal vs Sample) */}
+                    <div className="form-group" style={{ margin: 0 }}>
+                      <label className="form-label" style={{ fontWeight: 700 }}>Question Type</label>
+                      <select
+                        className="form-input"
+                        value={card.question_type}
+                        onChange={(e) => updateCard(card.id, { question_type: e.target.value as 'normal' | 'sample' })}
+                      >
+                        <option value="normal">Normal (exam question)</option>
+                        <option value="sample">Sample (practice only)</option>
+                      </select>
+                      <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Sample questions appear only in Sample Questions mode.</span>
                     </div>
                   </div>
 

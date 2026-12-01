@@ -92,6 +92,7 @@ export default function QuestionBankBrowser({
     year: new Date().getFullYear(),
     topic_id: 1,
     difficulty: 'medium',
+    question_type: 'normal',
     question_text: '',
     formula: '',
     external_link: '',
@@ -644,7 +645,12 @@ export default function QuestionBankBrowser({
                     />
                   </td>
                   <td>{q.id}</td>
-                  <td><span className="badge badge-info">{q.exam_type}</span></td>
+                  <td>
+                    <span className="badge badge-info">{q.exam_type}</span>
+                    {q.question_type === 'sample' && (
+                      <span className="badge" style={{ marginLeft: '4px', background: '#f59e0b', color: '#fff' }}>SAMPLE</span>
+                    )}
+                  </td>
                   <td>
                     <div style={{ fontWeight: 700 }}>{q.subject_name || `Sub #${q.subject_id}`}</div>
                     <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{q.topic_name || `Topic #${q.topic_id}`}</div>
@@ -883,6 +889,14 @@ export default function QuestionBankBrowser({
                 </select>
               </div>
 
+              <div className="form-group">
+                <label className="form-label">Question Type</label>
+                <select className="form-input" value={quickForm.question_type} onChange={(e) => setQuickForm({ ...quickForm, question_type: e.target.value })}>
+                  <option value="normal">Normal (exam question)</option>
+                  <option value="sample">Sample (practice only)</option>
+                </select>
+              </div>
+
               <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
                 <button type="button" className="btn btn-secondary" disabled={pendingOptionUploads > 0} onClick={() => setShowQuickAddModal(false)}>Cancel</button>
                 <button type="submit" className="btn btn-primary" disabled={pendingOptionUploads > 0}>{pendingOptionUploads > 0 ? 'Uploading option images...' : 'Save Question'}</button>
@@ -965,6 +979,14 @@ export default function QuestionBankBrowser({
                         <option value="easy">Easy</option>
                         <option value="medium">Medium</option>
                         <option value="hard">Hard</option>
+                      </select>
+                    </div>
+
+                    <div className="form-group" style={{ margin: 0 }}>
+                      <label className="form-label">Question Type</label>
+                      <select className="form-input" value={editingQuestion.question_type || 'normal'} onChange={(e) => setEditingQuestion({ ...editingQuestion, question_type: e.target.value })}>
+                        <option value="normal">Normal (exam question)</option>
+                        <option value="sample">Sample (practice only)</option>
                       </select>
                     </div>
 

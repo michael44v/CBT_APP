@@ -114,6 +114,7 @@ function createTables() {
         year INTEGER NOT NULL,
         topic_id INTEGER NOT NULL,
         difficulty TEXT DEFAULT 'medium',
+        question_type TEXT NOT NULL DEFAULT 'normal',
         question_text TEXT NOT NULL,
         formula TEXT,
         external_link TEXT,
@@ -253,6 +254,12 @@ function createTables() {
     try {
       exec(`ALTER TABLE questions ADD COLUMN image_url TEXT`);
     } catch (e) { /* Column already exists */ }
+
+    // Guarded so it is only added once; older rows fall back to 'normal'.
+    const questionsInfo = all(`PRAGMA table_info(questions)`);
+    if (!questionsInfo.some(col => col.name === 'question_type')) {
+      exec(`ALTER TABLE questions ADD COLUMN question_type TEXT NOT NULL DEFAULT 'normal'`);
+    }
 
     try {
       exec(`ALTER TABLE subjects ADD COLUMN sync_version INTEGER DEFAULT 1`);
