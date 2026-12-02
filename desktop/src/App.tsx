@@ -626,6 +626,10 @@ export default function App() {
   const [timeLeft, setTimeLeft] = useState<number>(0);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
   const examEndTimeRef = useRef<number>(0);
+  // Always points at the newest loadSyllabusData, so callbacks registered once
+  // (the sync-status listener) reuse the current examType / isSampleMode instead
+  // of the values captured on the first render.
+  const loadSyllabusDataRef = useRef<(() => Promise<void>) | null>(null);
 
   // Historic Results & Analytics
   const [historyResults, setHistoryResults] = useState<Result[]>([]);
@@ -757,7 +761,7 @@ export default function App() {
             }
           }
         }
-        await loadSyllabusData();
+        await loadSyllabusDataRef.current?.();
       });
     }
 
@@ -1033,6 +1037,12 @@ export default function App() {
       }
     }
   };
+
+  // Refresh the ref after every render so the one-time sync listener above always
+  // reloads the syllabus with the latest examType / isSampleMode (sample filter included).
+  useEffect(() => {
+    loadSyllabusDataRef.current = loadSyllabusData;
+  });
 
   const loadTopicsAndYears = async (subjectId: number) => {
     if (window.api && window.api.getTopics && window.api.getYearsForSubject) {
