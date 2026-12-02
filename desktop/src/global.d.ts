@@ -114,6 +114,7 @@ export interface DesktopAPI {
   getSubjects: (examType: 'JAMB' | 'WAEC' | 'NECO') => Promise<Subject[]>;
   getTopics: (subjectId: number) => Promise<Topic[]>;
   getSampleSubjectIds?: (examType: 'JAMB' | 'WAEC' | 'NECO') => Promise<number[]>;
+  getSampleSubjects?: () => Promise<Subject[]>;
 
   // Practice / Exam Selection & Logic
   getYearsForSubject: (examType: 'JAMB' | 'WAEC' | 'NECO', subjectId: number, sampleOnly?: boolean) => Promise<number[]>;

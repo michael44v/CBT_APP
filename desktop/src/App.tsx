@@ -994,12 +994,36 @@ export default function App() {
         const subs = await window.api.getSubjects(examType);
         let baseSubs: any[] = Array.isArray(subs) ? subs : [];
         if (isSampleMode) {
-          // Sample Questions mode: only subjects that have sample questions, and nothing is locked.
-          const sampleIds = window.api.getSampleSubjectIds ? await window.api.getSampleSubjectIds(examType) : [];
-          const sampleSet = new Set((Array.isArray(sampleIds) ? sampleIds : []).map(Number));
-          baseSubs = baseSubs
-            .filter(s => sampleSet.has(Number(s.id)))
-            .map(s => ({ ...s, is_locked: false }));
+          // Sample Questions mode: every subject that actually has sample questions, and nothing is
+          // locked. The exam category does not apply here - a sample row tagged JAMB/WAEC/NECO must
+          // still be reachable - so main joins subjects straight to the sample rows.
+          let sampleSubs: any[] | null = null;
+          try {
+            if (window.api.getSampleSubjects) {
+              const rows = await window.api.getSampleSubjects();
+              if (Array.isArray(rows)) sampleSubs = rows;
+            }
+            if (!sampleSubs) {
+              const sampleIds = window.api.getSampleSubjectIds ? await window.api.getSampleSubjectIds(examType) : [];
+              const sampleSet = new Set((Array.isArray(sampleIds) ? sampleIds : []).map(Number));
+              const catSubs: any[][] = [];
+              const cats: Array<'JAMB' | 'WAEC' | 'NECO'> = ['JAMB', 'WAEC', 'NECO'];
+              for (const cat of cats) {
+                try {
+                  const list = window.api.getSubjects ? await window.api.getSubjects(cat) : [];
+                  if (Array.isArray(list)) catSubs.push(list);
+                } catch (e) {}
+              }
+              const byId = new Map<number, any>();
+              catSubs.flat().forEach((s: any) => {
+                if (s && sampleSet.has(Number(s.id))) byId.set(Number(s.id), s);
+              });
+              sampleSubs = [...byId.values()];
+            }
+          } catch (err) {
+            console.warn("[RENDER] Sample subject lookup failed; keeping category subjects:", err);
+          }
+          if (sampleSubs) baseSubs = sampleSubs.map(s => ({ ...s, is_locked: false }));
         }
         const sortedSubs = [...baseSubs].sort((a: any, b: any) => {
           const lockedA = Boolean(a.is_locked);

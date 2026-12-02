@@ -14,6 +14,7 @@ contextBridge.exposeInMainWorld("api", {
   getSubjects: (examType) => ipcRenderer.invoke("db:get-subjects", examType),
   getTopics: (subjectId) => ipcRenderer.invoke("db:get-topics", subjectId),
   getSampleSubjectIds: (examType) => ipcRenderer.invoke("db:get-sample-subject-ids", examType),
+  getSampleSubjects: () => ipcRenderer.invoke("db:get-sample-subjects"),
 
   // Practice / Exam Selection & Logic
   getYearsForSubject: (examType, subjectId, sampleOnly) =>

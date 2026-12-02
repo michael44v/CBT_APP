@@ -684,17 +684,33 @@ ipcMain.handle("db:get-topics", async (event, subjectId) => {
   return dbService.all("SELECT * FROM topics WHERE subject_id = ?", [subjectId]);
 });
 
-// Subject ids that actually have sample questions for a category (Sample Questions mode)
-ipcMain.handle("db:get-sample-subject-ids", async (event, examType) => {
-  const rows = dbService.all("SELECT DISTINCT subject_id FROM questions WHERE exam_type = ? AND COALESCE(question_type, 'normal') = 'sample'", [examType]);
+// Subject ids that actually have sample questions (Sample Questions mode).
+// The exam category is deliberately ignored here: a sample question tagged JAMB/WAEC/NECO must still
+// be selectable, otherwise a single mis-tagged row hides the whole subject.
+ipcMain.handle("db:get-sample-subject-ids", async () => {
+  const rows = dbService.all("SELECT DISTINCT subject_id FROM questions WHERE COALESCE(question_type, 'normal') = 'sample' AND subject_id IS NOT NULL");
   return rows.map(r => r.subject_id);
+});
+
+// Subjects for Sample Questions mode, joined straight to the rows that are actually samples, so a
+// subject appears even when the question's exam_type and the subject's exam_type disagree.
+ipcMain.handle("db:get-sample-subjects", async () => {
+  return dbService.all(`
+    SELECT DISTINCT s.* FROM questions q
+    JOIN subjects s ON s.id = q.subject_id
+    WHERE COALESCE(q.question_type, 'normal') = 'sample'
+    ORDER BY s.name COLLATE NOCASE ASC
+  `);
 });
 
 ipcMain.handle("db:get-years", async (event, { examType, subjectId, sampleOnly }) => {
   // NULL question_type is treated as 'normal' everywhere: sample mode gets sample rows only,
   // normal JAMB/WAEC/NECO modes never get sample rows.
   const sampleFilter = sampleOnly ? " AND COALESCE(question_type, 'normal') = 'sample'" : " AND COALESCE(question_type, 'normal') = 'normal'";
-  const rows = dbService.all("SELECT DISTINCT year FROM questions WHERE exam_type = ? AND subject_id = ?" + sampleFilter + " ORDER BY year DESC", [examType, subjectId]);
+  // Sample Questions mode matches on the subject only; the exam category does not apply there.
+  const rows = sampleOnly
+    ? dbService.all("SELECT DISTINCT year FROM questions WHERE subject_id = ?" + sampleFilter + " ORDER BY year DESC", [subjectId])
+    : dbService.all("SELECT DISTINCT year FROM questions WHERE exam_type = ? AND subject_id = ?" + sampleFilter + " ORDER BY year DESC", [examType, subjectId]);
   return rows.map(r => r.year);
 });
 
@@ -713,8 +729,12 @@ ipcMain.handle("db:generate-practice-questions", async (event, { examType, subje
   // NULL question_type counts as 'normal'.
   const sampleFilter = sampleOnly ? " AND COALESCE(q.question_type, 'normal') = 'sample'" : " AND COALESCE(q.question_type, 'normal') = 'normal'";
 
-  let sql = "SELECT q.*, t.name as topic_name, t.description as topic_description, t.content as topic_content FROM questions q LEFT JOIN topics t ON q.topic_id = t.id WHERE q.exam_type = ? AND q.subject_id = ?" + sampleFilter;
-  const params = [examType, subjectId];
+  // Sample Questions mode ignores the exam category, so a sample row tagged with another category is
+  // still reachable; normal JAMB/WAEC/NECO modes stay exam-scoped.
+  const examFilter = sampleOnly ? "" : " AND q.exam_type = ?";
+
+  let sql = "SELECT q.*, t.name as topic_name, t.description as topic_description, t.content as topic_content FROM questions q LEFT JOIN topics t ON q.topic_id = t.id WHERE q.subject_id = ?" + sampleFilter + examFilter;
+  const params = sampleOnly ? [subjectId] : [subjectId, examType];
 
   if (Array.isArray(topicIds) && topicIds.length > 0) {
     const placeholders = topicIds.map(() => "?").join(",");
@@ -746,8 +766,8 @@ ipcMain.handle("db:generate-practice-questions", async (event, { examType, subje
   const hasTopicFilter = (Array.isArray(topicIds) && topicIds.length > 0) || Boolean(topicId);
   if ((!questions || questions.length === 0) && (hasTopicFilter || year)) {
     console.log(`[Practice Session] 0 questions found for requested topic/year filters. Falling back to general subject questions.`);
-    let fallbackSql = "SELECT q.*, t.name as topic_name, t.description as topic_description, t.content as topic_content FROM questions q LEFT JOIN topics t ON q.topic_id = t.id WHERE q.exam_type = ? AND q.subject_id = ?" + sampleFilter + " ORDER BY RANDOM() LIMIT ?";
-    questions = dbService.all(fallbackSql, [examType, subjectId, maxLimit]);
+    let fallbackSql = "SELECT q.*, t.name as topic_name, t.description as topic_description, t.content as topic_content FROM questions q LEFT JOIN topics t ON q.topic_id = t.id WHERE q.subject_id = ?" + sampleFilter + examFilter + " ORDER BY RANDOM() LIMIT ?";
+    questions = dbService.all(fallbackSql, sampleOnly ? [subjectId, maxLimit] : [subjectId, examType, maxLimit]);
   }
 
   return questions;
@@ -760,6 +780,9 @@ ipcMain.handle("db:generate-mock-questions", async (event, { examType, subjectId
   // Sample Questions mode pulls sample rows only; normal modes never get sample rows.
   // NULL question_type counts as 'normal'.
   const sampleFilter = sampleOnly ? " AND COALESCE(q.question_type, 'normal') = 'sample'" : " AND COALESCE(q.question_type, 'normal') = 'normal'";
+  // Same rule as practice: sample mode is subject-scoped, never exam-scoped.
+  const examFilter = sampleOnly ? "" : " AND q.exam_type = ?";
+  const withExam = (extra) => (sampleOnly ? extra : [extra[0], examType, ...extra.slice(1)]);
 
   const allQuestions = [];
   let fallbackNote = "";
@@ -782,11 +805,11 @@ ipcMain.handle("db:generate-mock-questions", async (event, { examType, subjectId
     let subjectQuestions = [];
 
     if (byYear) {
-      subjectQuestions = dbService.all("SELECT q.*, t.name as topic_name, t.description as topic_description, t.content as topic_content FROM questions q LEFT JOIN topics t ON q.topic_id = t.id WHERE q.exam_type = ? AND q.subject_id = ? AND q.year = ?" + sampleFilter + " LIMIT ?", [examType, subjectId, byYear, needed]);
+      subjectQuestions = dbService.all("SELECT q.*, t.name as topic_name, t.description as topic_description, t.content as topic_content FROM questions q LEFT JOIN topics t ON q.topic_id = t.id WHERE q.subject_id = ?" + sampleFilter + examFilter + " AND q.year = ? LIMIT ?", withExam([subjectId, byYear, needed]));
 
       if (subjectQuestions.length < needed) {
         const pullCount = needed - subjectQuestions.length;
-        const padding = dbService.all("SELECT q.*, t.name as topic_name, t.description as topic_description, t.content as topic_content FROM questions q LEFT JOIN topics t ON q.topic_id = t.id WHERE q.exam_type = ? AND q.subject_id = ? AND q.year != ?" + sampleFilter + " ORDER BY RANDOM() LIMIT ?", [examType, subjectId, byYear, pullCount]);
+        const padding = dbService.all("SELECT q.*, t.name as topic_name, t.description as topic_description, t.content as topic_content FROM questions q LEFT JOIN topics t ON q.topic_id = t.id WHERE q.subject_id = ?" + sampleFilter + examFilter + " AND q.year != ? ORDER BY RANDOM() LIMIT ?", withExam([subjectId, byYear, pullCount]));
 
         subjectQuestions = subjectQuestions.concat(padding);
         fallbackNote = `⚠️ Selected past paper (${byYear}) had incomplete data for some subjects and has been padded with questions from other years.`;
@@ -796,7 +819,7 @@ ipcMain.handle("db:generate-mock-questions", async (event, { examType, subjectId
       const topicCount = topics.length;
 
       if (topicCount === 0) {
-        subjectQuestions = dbService.all("SELECT q.*, t.name as topic_name, t.description as topic_description, t.content as topic_content FROM questions q LEFT JOIN topics t ON q.topic_id = t.id WHERE q.exam_type = ? AND q.subject_id = ?" + sampleFilter + " ORDER BY RANDOM() LIMIT ?", [examType, subjectId, needed]);
+        subjectQuestions = dbService.all("SELECT q.*, t.name as topic_name, t.description as topic_description, t.content as topic_content FROM questions q LEFT JOIN topics t ON q.topic_id = t.id WHERE q.subject_id = ?" + sampleFilter + examFilter + " ORDER BY RANDOM() LIMIT ?", withExam([subjectId, needed]));
       } else {
         const base = Math.floor(needed / topicCount);
         const remainder = needed % topicCount;
@@ -810,7 +833,7 @@ ipcMain.handle("db:generate-mock-questions", async (event, { examType, subjectId
         let surplusPool = [];
 
         for (const topic of topics) {
-          const tqs = dbService.all("SELECT q.*, t.name as topic_name, t.description as topic_description, t.content as topic_content FROM questions q LEFT JOIN topics t ON q.topic_id = t.id WHERE q.exam_type = ? AND q.subject_id = ? AND q.topic_id = ?" + sampleFilter + " ORDER BY RANDOM()", [examType, subjectId, topic.id]);
+          const tqs = dbService.all("SELECT q.*, t.name as topic_name, t.description as topic_description, t.content as topic_content FROM questions q LEFT JOIN topics t ON q.topic_id = t.id WHERE q.subject_id = ?" + sampleFilter + examFilter + " AND q.topic_id = ? ORDER BY RANDOM()", withExam([subjectId, topic.id]));
 
           pool[topic.id] = tqs;
           const target = targets[topic.id];
