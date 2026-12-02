@@ -205,7 +205,7 @@ export default function QuestionWizard({
     const targetFields = [
       'id', 'exam_type', 'subject_id', 'topic_id', 'question_text', 'formula', 'external_link', 'image_url',
       'option_a', 'option_b', 'option_c', 'option_d',
-      'correct_answer', 'year', 'difficulty', 'topic_explanation',
+      'correct_answer', 'year', 'difficulty', 'question_type', 'topic_explanation',
       'correct_explanation', 'wrong_explanations'
     ];
 
@@ -412,7 +412,8 @@ export default function QuestionWizard({
       option_d: r.option_d,
       correct_answer: r.correct_answer,
       year: r.year,
-      difficulty: r.difficulty
+      difficulty: r.difficulty,
+      question_type: r.question_type
     }));
 
     const csv = Papa.unparse(csvData);
@@ -958,7 +959,7 @@ const handleRowImageUpload = async (idx: number, file: File) => {
                   <label className="form-label">Type / Paste Raw CSV Content</label>
                   <textarea
                     className="textarea-csv"
-                    placeholder={'id,exam_type,subject_id,year,topic_id,difficulty,question_text,formula,external_link,option_a,option_b,option_c,option_d,correct_answer,topic_explanation,correct_explanation,wrong_explanations'}
+                    placeholder={'id,exam_type,subject_id,year,topic_id,difficulty,question_type,question_text,formula,external_link,option_a,option_b,option_c,option_d,correct_answer,topic_explanation,correct_explanation,wrong_explanations'}
                     value={rawCsvText}
                     onChange={(e) => handleRawCsvTextChange(e.target.value)}
                     style={{ height: '220px' }}
@@ -1079,6 +1080,7 @@ const handleRowImageUpload = async (idx: number, file: File) => {
                       <th style={{ whiteSpace: 'nowrap' }}>Topic</th>
                       <th style={{ whiteSpace: 'nowrap' }}>Year</th>
                       <th style={{ whiteSpace: 'nowrap' }}>Difficulty</th>
+                      <th style={{ whiteSpace: 'nowrap' }}>Question Type</th>
                       <th style={{ minWidth: '220px' }}>Question Text</th>
                       <th style={{ minWidth: '140px' }}>Formula</th>
                       <th style={{ minWidth: '120px' }}>Attached Image</th>
@@ -1139,6 +1141,17 @@ const handleRowImageUpload = async (idx: number, file: File) => {
                               <option value="easy">easy</option>
                               <option value="medium">medium</option>
                               <option value="hard">hard</option>
+                            </select>
+                          </td>
+                          <td style={{ whiteSpace: 'nowrap' }}>
+                            <select
+                              className="form-input"
+                              style={{ padding: '2px 4px', fontSize: '0.78rem' }}
+                              value={r.question_type || 'normal'}
+                              onChange={(e) => handleRowFieldChange(idx, 'question_type', e.target.value)}
+                            >
+                              <option value="normal">normal</option>
+                              <option value="sample">sample</option>
                             </select>
                           </td>
                           <td>

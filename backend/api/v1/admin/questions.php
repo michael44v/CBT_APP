@@ -70,6 +70,7 @@ if ($method === 'GET') {
     $subject_id = trim($_GET['subject_id'] ?? '');
     $topic_id = trim($_GET['topic_id'] ?? '');
     $search = trim($_GET['search'] ?? '');
+    $question_type = strtolower(trim($_GET['question_type'] ?? ''));
     $action = trim($_GET['action'] ?? '');
 
     if ($action === 'list_subjects') {
@@ -170,6 +171,13 @@ if ($method === 'GET') {
         $conditions[] = "q.topic_id = ?";
         $params[] = intval($topic_id);
         $types .= "i";
+    }
+
+    if ($question_type === 'normal' || $question_type === 'sample') {
+        // Rows saved before the column existed have NULL, which counts as 'normal'.
+        $conditions[] = "COALESCE(q.question_type, 'normal') = ?";
+        $params[] = $question_type;
+        $types .= "s";
     }
 
     if (!empty($search)) {

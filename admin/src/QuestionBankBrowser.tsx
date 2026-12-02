@@ -44,6 +44,7 @@ export default function QuestionBankBrowser({
   const [filterExam, setFilterExam] = useState<string>('');
   const [filterSubjectId, setFilterSubjectId] = useState<string>('');
   const [filterTopicId, setFilterTopicId] = useState<string>('');
+  const [filterQuestionType, setFilterQuestionType] = useState<string>('');
   const [searchTerm, setSearchTerm] = useState<string>('');
 
   // Bulk Actions
@@ -127,6 +128,7 @@ export default function QuestionBankBrowser({
     if (filterExam) params.set('exam_type', filterExam);
     if (filterSubjectId) params.set('subject_id', filterSubjectId);
     if (filterTopicId) params.set('topic_id', filterTopicId);
+    if (filterQuestionType) params.set('question_type', filterQuestionType);
     if (searchTerm.trim()) params.set('search', searchTerm.trim());
 
     let cancelled = false;
@@ -152,7 +154,7 @@ export default function QuestionBankBrowser({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [apiBase, filterExam, filterSubjectId, filterTopicId, searchTerm, currentPage, refreshKey]);
+  }, [apiBase, filterExam, filterSubjectId, filterTopicId, filterQuestionType, searchTerm, currentPage, refreshKey]);
 
   // If rows were deleted and the current page no longer exists, step back
   useEffect(() => {
@@ -423,6 +425,7 @@ export default function QuestionBankBrowser({
       year: q.year,
       topic_name: q.topic_name || `Topic #${q.topic_id}`,
       difficulty: q.difficulty,
+      question_type: q.question_type || 'normal',
       question_text: q.question_text,
       formula: q.formula || '',
       external_link: q.external_link || '',
@@ -537,6 +540,22 @@ export default function QuestionBankBrowser({
             {topicOptions.map((t) => (
               <option key={t.id} value={String(t.id)}>{t.name}</option>
             ))}
+          </select>
+        </div>
+
+        <div className="form-group" style={{ margin: 0 }}>
+          <label className="form-label" style={{ fontSize: '11px' }}>Question Type</label>
+          <select
+            className="form-input"
+            value={filterQuestionType}
+            onChange={(e) => {
+              setFilterQuestionType(e.target.value);
+              setCurrentPage(1);
+            }}
+          >
+            <option value="">All Types</option>
+            <option value="normal">Normal only</option>
+            <option value="sample">Sample only</option>
           </select>
         </div>
 
