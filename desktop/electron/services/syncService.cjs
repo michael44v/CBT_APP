@@ -98,15 +98,30 @@ async function downloadQuestions() {
     const syncState = get('SELECT last_version FROM sync_state WHERE id = 1');
     const lastVersion = syncState ? (syncState.last_version || 0) : 0;
 
+    /*
+     * One-time question_type backfill.
+     * Rows pulled before the app (or the server) knew about question_type were
+     * stored as 'normal'. Delta sync only sends sync_version > since, so those
+     * rows are never re-sent and sample questions would stay invisible forever.
+     * Force a single full pull, then remember that the backfill has run.
+     */
+    const backfillRow = get(`SELECT setting_value FROM app_settings WHERE setting_key = 'sample_type_backfill_v1'`);
+    const needsSampleBackfill = !backfillRow || backfillRow.setting_value !== 'done';
+    const pullSince = needsSampleBackfill ? 0 : lastVersion;
+    if (needsSampleBackfill) {
+      console.log('[Sync Service] Running one-time full pull to backfill question types.');
+    }
+
     // Fetch active local activation info
     const actRow = get('SELECT * FROM activation WHERE is_active = 1 LIMIT 1');
-    let url = `https://cbt.filloptech.com/api/v1/sync/pull.php?since=${lastVersion}&caps=sample_questions`;
+    let url = `https://cbt.filloptech.com/api/v1/sync/pull.php?since=${pullSince}&caps=sample_questions`;
     if (actRow && actRow.email && actRow.passcode) {
       url += `&email=${encodeURIComponent(actRow.email)}&passcode=${encodeURIComponent(actRow.passcode)}`;
     }
 
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 15000);
+    // A backfill pull re-downloads the whole question bank, so allow more time.
+    const timer = setTimeout(() => controller.abort(), needsSampleBackfill ? 60000 : 15000);
     let response;
     try {
       response = await fetch(url, { signal: controller.signal });
@@ -137,6 +152,7 @@ async function downloadQuestions() {
     const topics = Array.isArray(data.topics) ? data.topics : [];
     const questions = Array.isArray(data.questions) ? data.questions : [];
     const deletedQuestionIds = Array.isArray(data.deleted_question_ids) ? data.deleted_question_ids : [];
+    const sampleCount = questions.filter(q => (q.question_type || 'normal') === 'sample').length;
     const news = Array.isArray(data.news) ? data.news : [];
     const passcodeInfo = data.passcode_info || null;
       const settings = data.settings || {};
@@ -275,10 +291,15 @@ async function downloadQuestions() {
       );
     });
 
+    // Only stamp the backfill once the rows actually landed.
+    if (needsSampleBackfill) {
+      run(`INSERT OR REPLACE INTO app_settings (setting_key, setting_value) VALUES ('sample_type_backfill_v1', 'done')`);
+    }
+
     logSyncEvent(
       'PULL_QUESTIONS',
       'SUCCESS',
-      `Sync v${serverVersion} complete on ${new Date().toLocaleString()}: ${questions.length} updated, ${deletedQuestionIds.length} deleted, ${subjects.length} subjects, ${topics.length} topics.`
+      `Sync v${serverVersion} complete on ${new Date().toLocaleString()}: ${questions.length} updated (${sampleCount} sample), ${deletedQuestionIds.length} deleted, ${subjects.length} subjects, ${topics.length} topics.`
     );
 
     return true;
