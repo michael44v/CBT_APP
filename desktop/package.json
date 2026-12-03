@@ -1,7 +1,7 @@
 {
   "name": "cbt-app",
   "private": true,
-  "version": "1.0.16",
+  "version": "1.0.17",
   "description": "Fillop CBT Guru - Offline Computer Based Test Practice Software",
   "author": {
     "name": "Fillop Technologies",
